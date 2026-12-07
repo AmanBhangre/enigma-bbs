@@ -386,7 +386,7 @@ exports.FullScreenEditorModule =
 
             const next = () => {
                 if (this.hasLeftMenu()) {
-                    return cb(null);
+                    return cb(this._leftMenuAbort());
                 }
                 const id = ids.shift();
                 if (undefined === id) {
@@ -420,8 +420,16 @@ exports.FullScreenEditorModule =
             return next();
         }
 
-        //  (PR #1264 adds _activateHeaderAt(), which does the focus handover
-        //  below; this can use it once it lands, if it can keep the error text.)
+        //  The save is stopped quietly when the menu was left meanwhile (the
+        //  To lookup is asynchronous): the callers treat headerRefused as
+        //  "stop, nothing to show".
+        _leftMenuAbort() {
+            const err = new Error('Menu left');
+            err.headerRefused = true;
+            return err;
+        }
+
+        //  TODO: can share the header focus helper once one exists.
         _focusInvalidHeaderField(view, cb) {
             const finish = () => {
                 if (this.hasLeftMenu()) {
@@ -447,13 +455,14 @@ exports.FullScreenEditorModule =
                 return finish();
             }
 
+            const savedFooterMode = this.footerMode;
             this.footerMode = 'editor';
             return this.switchFooter(err => {
                 if (err) {
                     //  switchFooter() gave the keys back to the footer it had
                     //  covered; leave it so: one form takes keys, and the
                     //  message is shown. The save is still refused.
-                    this.footerMode = 'editorMenu';
+                    this.footerMode = savedFooterMode;
                     return cb();
                 }
                 return finish();
